@@ -1,0 +1,79 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environment
+.venv/
+venv/
+ENV/
+env/
+.env
+
+# Database
+*.db
+*.sqlite
+postgres_data/
+
+# Logs
+logs/
+*.log
+
+# Sensitive Credentials
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.cert
+pipeline_config.env
+tableau_config.env
+
+# IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Project Specific Data
+data/raw/
+data/output/
+# We might want to keep sample data if small, but usually ignore data
+# The user wants to use LFS, so maybe we track some large files?
+# allowing hyper files to be tracked via LFS, but if they are generated artifacts, maybe ignore?
+# The user said "upload the code", usually implies not the data. 
+# But for now, I'll ignore raw data to be safe, unless user wants it.
+# I'll ignore the data directory content generally, but allow structure if needed.
+# For now, standard practice: ignore data.
+data/
+
+# Tableau
+*.twb
+*.twbx
+# except if they are source files. 
+
+# Terraform
+.terraform/
+.terraform.lock.hcl
+
+# OS
+.DS_Store
+Thumbs.db

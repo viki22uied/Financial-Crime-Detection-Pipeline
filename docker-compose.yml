@@ -1,0 +1,96 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: crime_detection_db
+    environment:
+      POSTGRES_USER: crime_detection_user
+      POSTGRES_PASSWORD: your-secure-db-password
+      POSTGRES_DB: crime_detection_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init_db.sql:/docker-entrypoint-initdb.d/init_db.sql
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U crime_detection_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis (for rate limiting and caching)
+  redis:
+    image: redis:7-alpine
+    container_name: crime_detection_redis
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Main Application
+  crime_detection_api:
+    build: .
+    container_name: crime_detection_api
+    environment:
+      FLASK_ENV: development
+      FLASK_HOST: 0.0.0.0
+      FLASK_PORT: 5000
+      SECRET_KEY: your-super-secret-key-min-32-chars-long-required
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: crime_detection_db
+      DB_USER: crime_detection_user
+      DB_PASSWORD: your-secure-db-password
+      REDIS_URL: redis://redis:6379
+      TABLEAU_DESKTOP: "True"
+      TABLEAU_DATA_DIR: /app/tableau_data
+      LOG_LEVEL: INFO
+      RATE_LIMIT_PER_MINUTE: "60"
+      RATE_LIMIT_PER_HOUR: "1000"
+    ports:
+      - "5000:5000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./data:/app/data
+      - ./tableau_data:/app/tableau_data
+      - ./logs:/var/log
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+  # Prometheus (monitoring)
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: crime_detection_prometheus
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+
+volumes:
+  postgres_data:
+  redis_data:
+  prometheus_data:
+
+networks:
+  default:
+    name: crime_detection_network
