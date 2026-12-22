@@ -1,214 +1,113 @@
-import logging
-import pickle
-from typing import Dict, List, Tuple, Optional
+"""Train, test and use the fraud model.
 
+Train:  python fraud_detector.py
+"""
+
+import json
+import logging
+
+import joblib
 import numpy as np
 import pandas as pd
-from sklearn.preprocessing import StandardScaler
-from sklearn.ensemble import RandomForestClassifier
-import xgboost as xgb
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.metrics import average_precision_score, precision_recall_curve, precision_score, recall_score
 
-logger = logging.getLogger(__name__)
+import config
+from data_loader import load
+from features import FEATURES, build, rule_scores
 
-
-class FraudDetectionModel:
-    """Machine learning model for fraud detection"""
-    
-    def __init__(self, config):
-        self.config = config
-        self.xgb_model = None
-        self.rf_model = None
-        self.scaler = None
-        self.feature_names = None
-        self._load_models()
-    
-    def _load_models(self):
-        """Load pre-trained models from disk"""
-        try:
-            if os.path.exists(self.config.MODEL_XGBOOST_PATH):
-                with open(self.config.MODEL_XGBOOST_PATH, 'rb') as f:
-                    self.xgb_model = pickle.load(f)
-                logger.info("XGBoost model loaded")
-            
-            if os.path.exists(self.config.MODEL_SCALER_PATH):
-                with open(self.config.MODEL_SCALER_PATH, 'rb') as f:
-                    self.scaler = pickle.load(f)
-                logger.info("Feature scaler loaded")
-            
-            # If no models exist, create simple ones
-            if not self.xgb_model:
-                self._create_simple_models()
-        
-        except Exception as e:
-            logger.error(f"Error loading models: {str(e)}")
-            self._create_simple_models()
-    
-    def _create_simple_models(self):
-        """Create simple rule-based models for demonstration"""
-        logger.info("Creating simple rule-based fraud detection model")
-        
-        # Simple XGBoost model for demonstration
-        self.xgb_model = xgb.XGBClassifier(
-            n_estimators=10,
-            max_depth=3,
-            learning_rate=0.1,
-            random_state=42
-        )
-        
-        # Simple scaler
-        self.scaler = StandardScaler()
-        
-        # Train on dummy data
-        dummy_features = np.random.rand(100, 5)
-        dummy_labels = np.random.randint(0, 2, 100)
-        self.xgb_model.fit(dummy_features, dummy_labels)
-        self.scaler.fit(dummy_features)
-        
-        self.feature_names = ['amount', 'velocity', 'risk_score', 'network_centrality', 'time_pattern']
-    
-    def engineer_features(self, 
-                         transaction: Dict,
-                         account_features: Dict,
-                         historical_data: Dict) -> np.ndarray:
-        """
-        Engineer features for fraud detection
-        
-        Args:
-            transaction: Transaction data
-            account_features: Account network features
-            historical_data: Historical transaction patterns
-        
-        Returns:
-            Feature array
-        """
-        try:
-            features = []
-            
-            # Amount features
-            amount = float(transaction.get('Amount', 0))
-            features.append(np.log1p(amount))  # Log transform
-            
-            # Velocity features
-            source_account = transaction.get('SourceAccount', '')
-            source_metrics = account_features.get(source_account, {})
-            
-            # Transaction velocity (in + out degree)
-            in_degree = source_metrics.get('in_degree', 0)
-            out_degree = source_metrics.get('out_degree', 0)
-            velocity = in_degree + out_degree
-            features.append(velocity)
-            
-            # Risk score
-            risk_score = float(transaction.get('RiskScore', 0))
-            features.append(risk_score / 100)  # Normalize to 0-1
-            
-            # Network centrality
-            betweenness = source_metrics.get('betweenness_centrality', 0)
-            features.append(betweenness)
-            
-            # Time pattern (hour of day)
-            timestamp = pd.to_datetime(transaction.get('Timestamp'))
-            hour = timestamp.hour if timestamp else 12
-            features.append(np.sin(2 * np.pi * hour / 24))  # Cyclical encoding
-            
-            return np.array(features)
-        
-        except Exception as e:
-            logger.error(f"Feature engineering failed: {str(e)}")
-            return np.zeros(5)  # Return zeros if error
-    
-    def predict_fraud_score(self, features: np.ndarray) -> Tuple[float, bool]:
-        """
-        Predict fraud probability and classification
-        
-        Args:
-            features: Feature array
-        
-        Returns:
-            Tuple of (fraud_probability, is_fraud)
-        """
-        try:
-            if self.xgb_model is None:
-                # Simple rule-based scoring
-                amount_score = min(features[0] / 10, 1.0)  # Amount score
-                velocity_score = min(features[1] / 100, 1.0)  # Velocity score
-                risk_score = features[2]  # Risk score
-                
-                fraud_probability = (amount_score + velocity_score + risk_score) / 3
-                is_fraud = fraud_probability > 0.7
-                
-                return fraud_probability, is_fraud
-            
-            # Scale features
-            features_scaled = self.scaler.transform(features.reshape(1, -1))
-            
-            # Predict probability
-            fraud_probability = self.xgb_model.predict_proba(features_scaled)[0, 1]
-            is_fraud = fraud_probability > 0.5
-            
-            return fraud_probability, is_fraud
-        
-        except Exception as e:
-            logger.error(f"Prediction failed: {str(e)}")
-            return 0.0, False
-    
-    def batch_score_transactions(self,
-                                transactions_df: pd.DataFrame,
-                                account_features: Dict,
-                                historical_data: Dict) -> pd.DataFrame:
-        """
-        Score multiple transactions
-        
-        Args:
-            transactions_df: DataFrame of transactions
-            account_features: Account network features
-            historical_data: Historical patterns
-        
-        Returns:
-            DataFrame with fraud scores
-        """
-        try:
-            results = []
-            
-            for _, transaction in transactions_df.iterrows():
-                # Engineer features
-                features = self.engineer_features(
-                    transaction.to_dict(),
-                    account_features,
-                    historical_data
-                )
-                
-                # Predict
-                fraud_prob, is_fraud = self.predict_fraud_score(features)
-                
-                # Categorize risk
-                risk_score = fraud_prob * 100
-                if risk_score >= 95:
-                    risk_category = 'CRITICAL'
-                elif risk_score >= 80:
-                    risk_category = 'HIGH'
-                elif risk_score >= 60:
-                    risk_category = 'MEDIUM'
-                elif risk_score >= 30:
-                    risk_category = 'LOW'
-                else:
-                    risk_category = 'MINIMAL'
-                
-                result = transaction.to_dict()
-                result.update({
-                    'FraudProbability': fraud_prob,
-                    'RiskScore': risk_score,
-                    'IsFraud': is_fraud,
-                    'RiskCategory': risk_category
-                })
-                
-                results.append(result)
-            
-            return pd.DataFrame(results)
-        
-        except Exception as e:
-            logger.error(f"Batch scoring failed: {str(e)}")
-            return pd.DataFrame()
+log = logging.getLogger(__name__)
 
 
-import os
+def labelled_payments(table):
+    good = table["targetAccount"].notna() & table["isFraud"].notna()
+    return table[good].sort_values("timestamp", kind="stable").reset_index(drop=True)
+
+
+def split_by_time(df):
+    """First 60% of the days to train, next 20% to pick the cut-off, last 20% to test.
+
+    Features are built for each part on its own, so the training part never
+    sees later payments.
+    """
+    start, length = df["timestamp"].min(), df["timestamp"].max() - df["timestamp"].min()
+    first, second = start + 0.6 * length, start + 0.8 * length
+    t = df["timestamp"]
+    return df[t <= first], df[(t > first) & (t <= second)], df[t > second]
+
+
+def best_cutoff(y, scores):
+    precision, recall, cutoffs = precision_recall_curve(y, scores)
+    f1 = 2 * precision * recall / np.maximum(precision + recall, 1e-9)
+    return float(cutoffs[f1[:-1].argmax()])
+
+
+def report(y, scores, cutoff):
+    flagged = scores >= cutoff
+    return {"precision": round(float(precision_score(y, flagged, zero_division=0)), 3),
+            "recall": round(float(recall_score(y, flagged, zero_division=0)), 3),
+            "average_precision": round(float(average_precision_score(y, scores)), 3)}
+
+
+def train(table):
+    parts = split_by_time(labelled_payments(table))
+    data = [(build(p)[0], p["isFraud"].to_numpy(int)) for p in parts]
+    if any(y.sum() < 10 for _, y in data):
+        raise ValueError("Each part needs at least 10 fraud rows")
+    (X_train, y_train), (X_val, y_val), (X_test, y_test) = data
+    model = HistGradientBoostingClassifier(
+        learning_rate=0.05, max_iter=200, max_leaf_nodes=15, l2_regularization=1.0,
+        early_stopping=False, random_state=0).fit(X_train, y_train)
+    cutoff = best_cutoff(y_val, model.predict_proba(X_val)[:, 1])
+    rules_val, rules_test = rule_scores(X_val)[0], rule_scores(X_test)[0]
+    metrics = {
+        "test_rows": len(y_test), "test_fraud_rows": int(y_test.sum()),
+        "model": report(y_test, model.predict_proba(X_test)[:, 1], cutoff),
+        "rules": report(y_test, rules_test, best_cutoff(y_val, rules_val)),
+        "circles_only": report(y_test, X_test["in_ring"], 0.5),
+    }
+    return {"model": model, "cutoff": cutoff, "features": FEATURES, "metrics": metrics}
+
+
+def load_model(path=None):
+    """Return the saved model, or None. It never invents one."""
+    path = path or config.MODEL_PATH
+    return joblib.load(path) if path.exists() else None
+
+
+def level(score):
+    if score >= config.RISK_CRITICAL_MIN:
+        return "CRITICAL"
+    if score >= config.RISK_HIGH_MIN:
+        return "HIGH"
+    return "MEDIUM" if score >= config.RISK_MEDIUM_MIN else "LOW"
+
+
+def score(payments, bundle=None):
+    """Add the scores to a table of payments. Returns (table, circles)."""
+    payments = payments.reset_index(drop=True)
+    X, cycles = build(payments)
+    result = payments.copy()
+    result["RiskScore"], result["Reasons"] = rule_scores(X)
+    result["RiskLevel"] = result["RiskScore"].map(level)
+    result["in_crime_ring"] = X["in_ring"].astype(bool)
+    result["ModelScore"] = np.nan
+    result["ModelFlag"] = pd.Series(pd.NA, index=result.index, dtype="boolean")
+    if bundle:
+        chance = bundle["model"].predict_proba(X[bundle["features"]])[:, 1]
+        result["ModelScore"] = chance
+        result["ModelFlag"] = pd.array(chance >= bundle["cutoff"], dtype="boolean")
+    return result, cycles
+
+
+def main():
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    bundle = train(load(config.RAW_DIR))
+    config.MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(bundle, config.MODEL_PATH)
+    config.MODEL_PATH.with_name("metrics.json").write_text(json.dumps(bundle["metrics"], indent=2))
+    print(json.dumps(bundle["metrics"], indent=2))
+
+
+if __name__ == "__main__":
+    main()
