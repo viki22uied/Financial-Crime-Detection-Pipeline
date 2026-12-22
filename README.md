@@ -29,7 +29,7 @@ graph TD
 
 ## Results
 
-Measured on the **made-up sample data**. The model learns from the first 60% of the days, picks its cut-off on the next 20%, and is tested on the last 20% (7,372 payments, 191 of them fraud).
+Measured on the **made-up sample data**. The model learns from the first 60% of the days. It picks its cut-off on the next 20%. The test uses the last 20%, which has 7,372 payments, and 191 of them are fraud.
 
 | Method | Precision | Recall | Average precision |
 |---|---|---|---|
