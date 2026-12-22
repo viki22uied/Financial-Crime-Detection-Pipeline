@@ -1,15 +1,15 @@
 # Financial Crime Detection Pipeline & Tableau Integration
 
-> **Hackathon Ready Deployment | Production Grade Code | Tableau Desktop Integrated**
+A hackathon project that finds suspicious groups of accounts in transaction data. It uses graph analysis and rule-based risk scores, and sends the results to Tableau.
 
-A comprehensive fraud detection system that analyzes financial transactions to identify crime rings and fraudulent patterns using graph processing, machine learning, and automatic visualization via Tableau.
+> **Limits:** `process_v4.py` scores with fixed rules, not a trained model. One rule uses the fraud label in the data, so the scores can't be used to measure accuracy. `fraud_detector.py` trains on random numbers when no saved model is found, so its output is only a placeholder.
 
 ## 🎯 Overview
 
 This pipeline cleans, combines, and scores financial datasets for fraud detection analysis. It leverages advanced graph algorithms (NetworkX) to detect complex money laundering networks ("crime rings") and export the results directly to Tableau Hyper files for interactive dashboards.
 
 ### Key Features
-- **Real-time Fraud Detection**: ML-powered scoring of financial transactions (0-100 Risk Score).
+- **Risk Scores**: Each transaction gets a score from 0 to 100 from a set of rules.
 - **Crime Ring Detection**: Graph algorithms (Strongly Connected Components, Betweenness Centrality) to identify connected fraud networks.
 - **Tableau Desktop Integration**: Automatically generates `.hyper` files for seamless visualization.
 - **Unified Schema**: Auto-detects and merges 4 different dataset formats (Online Payments, Mortgage, Credit Card, Mobile Money).
@@ -22,7 +22,7 @@ graph TD
     A[Raw Data Sources] -->|Ingest CSVs| B(Pipeline Processor)
     B -->|Clean & Normalize| C{Feature Engineering}
     C -->|Graph Construction| D[Network Analysis]
-    C -->|Risk Scoring| E[ML Fraud Detection]
+    C -->|Risk Scoring| E[Rule-based Scores]
     D -->|Centrality & Rings| E
     E -->|Enrich Data| F[Output Generation]
     F -->|Export| G[Tableau Hyper Files]
@@ -36,7 +36,7 @@ graph TD
 Tableau-17/
 ├── process_v4.py              # 🚀 MAIN PIPELINE SCRIPT
 ├── api.py                     # API Endpoints (Flask)
-├── fraud_detector.py          # ML Scoring Logic
+├── fraud_detector.py          # Placeholder model (see Limits)
 ├── graph_engine.py            # Network/Graph Analysis
 ├── tableau_manager.py         # Hyper File Generation
 ├── requirements.txt           # Python Dependencies
