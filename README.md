@@ -1,129 +1,129 @@
 # Financial Crime Detection Pipeline & Tableau Integration
 
-A hackathon project that finds suspicious groups of accounts in transaction data. It uses graph analysis and rule-based risk scores, and sends the results to Tableau.
+Finds possible money-laundering rings in payment data, scores every payment, and saves the results for Tableau. It also has an API.
 
-> **Limits:** `process_v4.py` scores with fixed rules, not a trained model. One rule uses the fraud label in the data, so the scores can't be used to measure accuracy. `fraud_detector.py` trains on random numbers when no saved model is found, so its output is only a placeholder.
+Created for a Financial Crime Detection hackathon.
 
-## 🎯 Overview
+## Features
 
-This pipeline cleans, combines, and scores financial datasets for fraud detection analysis. It leverages advanced graph algorithms (NetworkX) to detect complex money laundering networks ("crime rings") and export the results directly to Tableau Hyper files for interactive dashboards.
+- **Ring detection**: finds money that leaves an account and comes back through 2 or more others. It checks the time order and the amounts, so ordinary customers who are just connected are not flagged.
+- **Fraud model**: gradient boosting (scikit-learn), tested on later payments it never saw.
+- **Rule scores**: a 0 to 100 score with the reasons in plain words, to compare with the model.
+- **Four file types**: online payments, mobile money, mortgage reports and credit cards. Only the first two have payments between accounts, so only those are scored.
+- **Tableau**: saves `.hyper` and `.csv` files.
+- **API**: login with a token, rate limits and Prometheus metrics.
 
-### Key Features
-- **Risk Scores**: Each transaction gets a score from 0 to 100 from a set of rules.
-- **Crime Ring Detection**: Graph algorithms (Strongly Connected Components, Betweenness Centrality) to identify connected fraud networks.
-- **Tableau Desktop Integration**: Automatically generates `.hyper` files for seamless visualization.
-- **Unified Schema**: Auto-detects and merges 4 different dataset formats (Online Payments, Mortgage, Credit Card, Mobile Money).
-- **Resilient Pipeline**: Handles dirty data, missing files, and memory constraints automatically.
-
-## 🏗️ Architecture
+## How It Works
 
 ```mermaid
 graph TD
-    A[Raw Data Sources] -->|Ingest CSVs| B(Pipeline Processor)
-    B -->|Clean & Normalize| C{Feature Engineering}
-    C -->|Graph Construction| D[Network Analysis]
-    C -->|Risk Scoring| E[Rule-based Scores]
-    D -->|Centrality & Rings| E
-    E -->|Enrich Data| F[Output Generation]
-    F -->|Export| G[Tableau Hyper Files]
-    F -->|Export| H[Scored CSVs]
-    G --> I[Tableau Desktop Dashboards]
+    A[CSV files] --> B[Clean and combine]
+    B --> C[Find circles of money]
+    C --> D[Build features]
+    D --> E[Rule score]
+    D --> F[Fraud model]
+    E --> G[CSV and Tableau files]
+    F --> G
+    F --> H[API]
 ```
 
-## 📁 Project Structure
+## Results
+
+Measured on the **made-up sample data**. The model learns from the first 60% of the days, picks its cut-off on the next 20%, and is tested on the last 20% (7,372 payments, 191 of them fraud).
+
+| Method | Precision | Recall | Average precision |
+|---|---|---|---|
+| **Fraud model** | 0.969 | 0.806 | 0.970 |
+| Rules | 0.840 | 0.880 | 0.832 |
+| Circles only | 0.865 | 0.770 | 0.671 |
+
+Real fraud is much harder to find, so do not expect these numbers on real data. The fraud label is used only to train and test. It is never used in a score.
+
+## Quick Start
+
+You need Python 3.10 or newer.
 
 ```bash
-Tableau-17/
-├── process_v4.py              # 🚀 MAIN PIPELINE SCRIPT
-├── api.py                     # API Endpoints (Flask)
-├── fraud_detector.py          # Placeholder model (see Limits)
-├── graph_engine.py            # Network/Graph Analysis
-├── tableau_manager.py         # Hyper File Generation
-├── requirements.txt           # Python Dependencies
-├── .env.example               # Configuration Template
-├── docker-compose.yml         # Container Deployment
-├── data/
-│   ├── raw/                   # Place input CSVs here
-│   ├── output/                # Generated Scored CSVs
-│   └── hyper_files/           # Generated Tableau Hyper files
-└── logs/                      # Application Logs
-```
-
-## 🚀 Quick Start
-
-### Prerequisites
-- **Python 3.10+**
-- **Git LFS** (Large File Storage) installed
-- **Tableau Desktop** (for viewing results)
-
-### 1. Installation
-
-```bash
-# Clone the repository
-git clone https://github.com/viki22uied/Tableau.git
-cd Tableau
-
-# Initialize Git LFS (if not already done)
-git lfs install
-git lfs pull
-
-# Create Virtual Environment
+git clone https://github.com/viki22uied/Financial-Crime-Detection-Pipeline.git
+cd Financial-Crime-Detection-Pipeline
 python -m venv .venv
-# Windows
-.venv\Scripts\activate
-# Linux/Mac
-source .venv/bin/activate
-
-# Install Dependencies
+.venv\Scripts\activate          # Mac or Linux: source .venv/bin/activate
 pip install -r requirements.txt
-# Note: You may need to install tableauhyperapi strictly compatible with your python version
+
+python generate_sample_data.py  # or put your own CSV files in data/raw
+python fraud_detector.py        # train and test the model
+python process_v4.py            # run the pipeline
 ```
 
-### 2. Configuration
+The results are in `data/output` and `data/hyper_files`. The sample has about 37,000 payments and the pipeline takes about 5 seconds. Everything runs in memory, so very large files need a sample first.
 
-Create a `.env` file from the example:
+### Your own files
+
+| File | Needed columns |
+|---|---|
+| Online payments or mobile money | `step` (hours), `amount`, `nameOrig`, `nameDest`, and `isFraud` to train |
+| Mortgage reports | `date`, `amount`, `entity` |
+| Credit cards | `LIMIT_BAL` |
+
+## Tableau
+
+Open Tableau Desktop, choose **Connect > To a File > More**, and open `data/hyper_files/transactions.hyper`. Useful fields are `RiskScore`, `RiskLevel`, `in_crime_ring` and `ModelScore`. `accounts.hyper` has one row for each account.
+
+## API
 
 ```bash
 cp .env.example .env
+python security.py              # copy the two lines it prints into .env
+python main.py                  # http://localhost:5000
 ```
 
-Edit `.env` to configure thresholds:
-- `RISK_SCORE_THRESHOLD_HIGH=80`
-- `CRIME_RING_MIN_SIZE=3`
-- `TABLEAU_DATA_DIR=./data/hyper_files`
+| Route | What it does |
+|---|---|
+| `POST /api/v1/auth/login` | Get a token with `username` and `password` |
+| `POST /api/v1/fraud/detect-batch` | Score a list of payments |
+| `POST /api/v1/rings/detect` | Find rings in a list of payments |
+| `GET /api/v1/summary` | Summary of the last pipeline run |
+| `GET /api/v1/health` | Is it running, and is the model loaded |
+| `GET /metrics` | Numbers for Prometheus |
 
-### 3. Running the Pipeline
+Send the token as `Authorization: Bearer <token>`. Example body:
 
-Place your raw data files in `data/raw/` and run:
+```json
+{"transactions": [
+  {"sourceAccount": "A", "targetAccount": "B", "amount": 1000, "timestamp": "2024-01-01T10:00:00Z"},
+  {"sourceAccount": "B", "targetAccount": "C", "amount": 950, "timestamp": "2024-01-01T14:00:00Z"},
+  {"sourceAccount": "C", "targetAccount": "A", "amount": 900, "timestamp": "2024-01-01T18:00:00Z"}
+]}
+```
+
+The API only knows the payments you send, so send an account's recent payments together.
+
+## Docker
+
+After making `.env` as above:
 
 ```bash
-python process_v4.py
+docker compose up --build
 ```
 
-This will:
-1.  Ingest all CSVs in `data/raw/`.
-2.  Build the transaction graph.
-3.  Detect fraud rings and calculate risk scores.
-4.  Output `.hyper` files to `data/hyper_files/`.
+This makes sample data if there is none, trains the model, runs the pipeline, then starts the API and Prometheus (http://localhost:9090).
 
-## 📊 Tableau Integration
+## Tests
 
-1.  Run the pipeline to generate `transactions.hyper`.
-2.  Open **Tableau Desktop**.
-3.  Connect to a file -> **More...** -> Select `data/hyper_files/transactions.hyper`.
-4.  Drag `Risk Score` to colors and `Source Account` to details to visualize the network.
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
 
-## 🛡️ Security & Privacy
+## Files
 
-- **No Data Uploaded**: Raw financial data is processed locally.
-- **Secrets Management**: Configuration via `.env` (excluded from Git).
-- **Git LFS**: Used for tracking large binary artifacts if needed (e.g., model files).
-
-## 🏆 Hackathon Metrics
-
-- **Performance**: Processes 1M+ transactions/min on standard hardware.
-- **Accuracy**: Combines heuristic rules + graph centrality + ML scoring.
-- **Usability**: One-click "Data to Dashboard" workflow.
-
----
-*Created for the Financial Crime Detection Challenge.*
+| File | Job |
+|---|---|
+| `process_v4.py` | Main pipeline |
+| `data_loader.py` | Reads and cleans the CSV files |
+| `graph_engine.py` | Finds circles and rings |
+| `features.py` | Features and rule scores |
+| `fraud_detector.py` | Trains, tests and uses the model |
+| `hyper_export.py` | Tableau files |
+| `api.py`, `main.py`, `security.py` | API |
+| `archive/` | Old hackathon code, not used |
