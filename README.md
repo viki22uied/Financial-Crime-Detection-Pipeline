@@ -1,17 +1,18 @@
 # Financial Crime Detection Pipeline & Tableau Integration
 
-Finds possible money-laundering rings in payment data, scores every payment, and saves the results for Tableau. It also has an API.
+This pipeline finds possible money-laundering rings in payment data. It gives a score to each payment and saves the results for Tableau. It also has an API.
 
-Created for a Financial Crime Detection hackathon.
+I made it for a Financial Crime Detection hackathon.
 
 ## Features
 
-- **Ring detection**: finds money that leaves an account and comes back through 2 or more others. It checks the time order and the amounts, so ordinary customers who are just connected are not flagged.
-- **Fraud model**: gradient boosting (scikit-learn), tested on later payments it never saw.
-- **Rule scores**: a 0 to 100 score with the reasons in plain words, to compare with the model.
-- **Four file types**: online payments, mobile money, mortgage reports and credit cards. Only the first two have payments between accounts, so only those are scored.
+- **Ring detection**: finds money that leaves an account and comes back through 2 or more other accounts. It examines the time sequence and the amounts. Thus, it does not flag customers only because they have a connection.
+- **Fraud model**: uses gradient boosting (scikit-learn). The test uses later payments that the model did not see.
+- **Rule scores**: give a score from 0 to 100 and the reasons. You can compare this score with the model.
+- **IBM test**: trains and tests a second model on 5 million simulated bank payments. IBM made this data.
+- **Two file types**: reads online payments and mobile money.
 - **Tableau**: saves `.hyper` and `.csv` files.
-- **API**: login with a token, rate limits and Prometheus metrics.
+- **API**: has a token login, rate limits and Prometheus metrics.
 
 ## How It Works
 
@@ -29,7 +30,41 @@ graph TD
 
 ## Results
 
-Measured on the **made-up sample data**. The model learns from the first 60% of the days. It picks its cut-off on the next 20%. The test uses the last 20%, which has 7,372 payments, and 191 of them are fraud.
+### IBM data
+
+This is the primary test, because I did not make the data. The model trains on the first 60% of the payments. To save memory, training uses all laundering payments but only 20% of the honest payments. The next 20% sets the cut-off. The test uses the last 20%. This part has 1,015,751 payments, and 1,143 of them are laundering.
+
+| Precision | Recall | F1 | Average precision |
+|---|---|---|---|
+| 0.677 | 0.444 | 0.537 | 0.536 |
+
+- **Top alerts**: all of the top 100 alerts are laundering (100 of 100). In the top 1,000 alerts, 556 are laundering.
+- **Published result**: the best F1 in the [IBM paper](https://arxiv.org/abs/2306.16424) is 0.63. My result is lower. The comparison is not exact, because I removed the payments after 10 September 2022.
+- **Limit**: the model finds 73% of the laundering that is part of a known pattern. It finds only 2% of the other laundering.
+
+| Pattern | Laundering payments | Found | Recall |
+|---|---|---|---|
+| Bipartite | 52 | 30 | 58% |
+| Cycle | 65 | 55 | 85% |
+| Fan-in | 71 | 38 | 54% |
+| Fan-out | 74 | 57 | 77% |
+| Gather-scatter | 147 | 108 | 73% |
+| No pattern | 459 | 9 | 2% |
+| Random | 45 | 37 | 82% |
+| Scatter-gather | 123 | 99 | 80% |
+| Stack | 107 | 75 | 70% |
+
+This table shows the effect of each feature group on the validation part:
+
+| Features | F1 | Average precision |
+|---|---|---|
+| Payment details | 0.160 | 0.073 |
+| + Account history | 0.543 | 0.525 |
+| + Laundering patterns | 0.587 | 0.572 |
+
+### Sample data
+
+These results are for the **sample data that I made**. The model trains on the first 60% of the days. The next 20% sets the cut-off. The test uses the last 20%. This part has 7,372 payments, and 191 of them are fraud.
 
 | Method | Precision | Recall | Average precision |
 |---|---|---|---|
@@ -37,7 +72,7 @@ Measured on the **made-up sample data**. The model learns from the first 60% of 
 | Rules | 0.840 | 0.880 | 0.832 |
 | Circles only | 0.865 | 0.770 | 0.671 |
 
-Real fraud is much harder to find, so do not expect these numbers on real data. The fraud label is used only to train and test. It is never used in a score.
+Real fraud is much more difficult to find. Do not expect these results on real data. The code uses the fraud label only to train and test. It does not use the label in a score.
 
 ## Quick Start
 
@@ -55,19 +90,33 @@ python fraud_detector.py        # train and test the model
 python process_v4.py            # run the pipeline
 ```
 
-The results are in `data/output` and `data/hyper_files`. The sample has about 37,000 payments and the pipeline takes about 5 seconds. Everything runs in memory, so very large files need a sample first.
+The results are in `data/output` and `data/hyper_files`. The sample has approximately 37,000 payments, and the pipeline runs for approximately 5 seconds. The pipeline keeps all data in memory. If a file is very large, use a sample of it.
+
+### IBM data
+
+1. Download `HI-Small_Trans.csv` and `HI-Small_Patterns.txt` from [Kaggle](https://www.kaggle.com/datasets/ealtman2019/ibm-transactions-for-anti-money-laundering-aml). The licence is CDLA-Sharing-1.0.
+2. Put the two files in `data/raw/ibm`.
+3. Run this command:
+
+```bash
+python ibm_train.py
+```
+
+The run takes approximately 3 minutes on a laptop with 8 GB of memory. The script saves the model and all results in `models/`. This model is only a test of the method. The pipeline and the API use the model for the sample data.
 
 ### Your own files
 
 | File | Needed columns |
 |---|---|
 | Online payments or mobile money | `step` (hours), `amount`, `nameOrig`, `nameDest`, and `isFraud` to train |
-| Mortgage reports | `date`, `amount`, `entity` |
-| Credit cards | `LIMIT_BAL` |
 
 ## Tableau
 
-Open Tableau Desktop, choose **Connect > To a File > More**, and open `data/hyper_files/transactions.hyper`. Useful fields are `RiskScore`, `RiskLevel`, `in_crime_ring` and `ModelScore`. `accounts.hyper` has one row for each account.
+1. Open Tableau Desktop.
+2. Select **Connect > To a File > More**.
+3. Open `data/hyper_files/transactions.hyper`.
+
+Useful fields are `RiskScore`, `RiskLevel`, `in_crime_ring` and `ModelScore`. `accounts.hyper` has one row for each account.
 
 ## API
 
@@ -96,17 +145,17 @@ Send the token as `Authorization: Bearer <token>`. Example body:
 ]}
 ```
 
-The API only knows the payments you send, so send an account's recent payments together.
+The API knows only the payments that you send. Send all recent payments of an account together.
 
 ## Docker
 
-After making `.env` as above:
+Make the `.env` file as shown above. Then run this command:
 
 ```bash
 docker compose up --build
 ```
 
-This makes sample data if there is none, trains the model, runs the pipeline, then starts the API and Prometheus (http://localhost:9090).
+Docker makes sample data if there is no data. Then it trains the model and runs the pipeline. Then it starts the API and Prometheus (http://localhost:9090).
 
 ## Tests
 
@@ -124,6 +173,7 @@ pytest
 | `graph_engine.py` | Finds circles and rings |
 | `features.py` | Features and rule scores |
 | `fraud_detector.py` | Trains, tests and uses the model |
+| `ibm_data.py`, `ibm_features.py`, `ibm_train.py` | Read the IBM payments, make features, train and test |
 | `hyper_export.py` | Tableau files |
 | `api.py`, `main.py`, `security.py` | API |
-| `archive/` | Old hackathon code, not used |
+| `archive/` | Old hackathon code. The pipeline does not use it |

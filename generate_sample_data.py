@@ -63,16 +63,6 @@ def main(folder="data/raw", scale=1.0, seed=7):
         df = payments(rng, prefix, people, 90, int(normal * scale), int(rings * scale))
         df.to_csv(folder / f"{name}.csv", index=False)
         print(f"{name}.csv: {len(df)} rows, {df['isFraud'].sum()} fraud")
-    n = int(500 * scale)
-    pd.DataFrame({"date": pd.Timestamp("2024-01-01") + pd.to_timedelta(rng.integers(0, 90, n), "D"),
-                  "state": rng.choice(["CA", "TX", "NY", "FL"], n),
-                  "amount": rng.lognormal(12, 0.6, n).round(2),
-                  "entity": [f"Company {i}" for i in rng.integers(0, 80, n)]}
-                 ).to_csv(folder / "fincen_mortgage.csv", index=False)
-    pd.DataFrame({"ID": range(1, n + 1), "LIMIT_BAL": rng.integers(1, 80, n) * 10000,
-                  "SEX": rng.integers(1, 3, n), "EDUCATION": rng.integers(1, 5, n),
-                  "default.payment": (rng.random(n) < 0.2).astype(int)}
-                 ).to_csv(folder / "credit_card.csv", index=False)
 
 
 if __name__ == "__main__":
