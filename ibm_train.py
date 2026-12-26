@@ -73,6 +73,10 @@ def run(payments_path, patterns_path):
     first, second = split_points(df["time"].to_numpy())
     sample = np.random.default_rng(0).random(first) < HONEST_KEPT
     keep = np.concatenate([np.flatnonzero((y[:first] == 1) | sample), np.arange(first, len(df))])
+    # A new file must get the same codes and rates, and scans start after the validation part.
+    saved = {"rates": df.attrs["rates"], "test_start": df["time"].iloc[second],
+             "categories": {"paid_currency": list(df["currency"].cat.categories),
+                            "format": list(df["format"].cat.categories)}}
     log.info("Building features for %d payments", len(df))
     X = build(df, keep)
     del df
@@ -103,7 +107,7 @@ def run(payments_path, patterns_path):
                                              read_patterns(patterns_path, payments_path)),
         "validation_by_feature_group": groups,
     }
-    return {"model": model, "cutoff": cutoff, "features": FEATURES, "metrics": metrics}
+    return {"model": model, "cutoff": cutoff, "features": FEATURES, "metrics": metrics, **saved}
 
 
 def main():

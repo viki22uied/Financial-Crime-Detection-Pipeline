@@ -31,16 +31,28 @@ def usd_rates(df):
     return rates
 
 
-def load_ibm(path, last_day=LAST_DAY):
+def load_ibm(path, last_day=LAST_DAY, rates=None, categories=None):
     """Return payments in time order, with accounts as whole numbers.
 
     `row` is the line position in the file, so results can be traced back.
+    `rates` and `categories` come from a trained model, so a new file gets the same codes.
+    The label column can be absent. Then `isFraud` is -1.
     """
     types = {**{c: "category" for c in TEXT}, "received": "float64", "paid": "float64", "isFraud": "int8"}
-    df = pd.read_csv(Path(path), header=0, names=COLUMNS, dtype=types)
+    width = len(pd.read_csv(Path(path), nrows=0).columns)
+    if width not in (len(COLUMNS) - 1, len(COLUMNS)):
+        raise ValueError(f"The file must have {len(COLUMNS) - 1} columns and an optional label, but it has {width}")
+    df = pd.read_csv(Path(path), header=0, names=COLUMNS[:width], dtype=types)
+    if "isFraud" not in df:
+        df["isFraud"] = np.int8(-1)
     df["time"] = pd.to_datetime(df["time"], format="%Y/%m/%d %H:%M")
 
-    rates = usd_rates(df)
+    for column, known in (categories or {}).items():
+        new = set(df[column].cat.categories) - set(known)
+        if new:
+            raise ValueError(f"The model does not know these values of {column}: {', '.join(sorted(new))}")
+        df[column] = df[column].cat.set_categories(known)
+    rates = rates or usd_rates(df)
     amount = df["paid"] * df["paid_currency"].map(rates).astype("float64")
 
     # The same account number can exist at two banks, so an account is bank + number.
@@ -59,8 +71,10 @@ def load_ibm(path, last_day=LAST_DAY):
         "changed_currency": df["paid_currency"].astype(str) != df["received_currency"].astype(str),
         "isFraud": df["isFraud"],
     })
-    late = out["time"] >= last_day + pd.Timedelta(days=1)
+    late = out["time"] >= last_day + pd.Timedelta(days=1) if last_day is not None else out["time"].isna()
     good = out["amount"] > 0
     log.info("%d payments, removed %d late (%d laundering) and %d without an amount", len(out),
              late.sum(), out.loc[late, "isFraud"].sum(), (~good & ~late).sum())
-    return out[good & ~late].sort_values("time", kind="stable").reset_index(drop=True)
+    out = out[good & ~late].sort_values("time", kind="stable").reset_index(drop=True)
+    out.attrs["rates"] = rates
+    return out

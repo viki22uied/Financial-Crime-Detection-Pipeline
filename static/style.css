@@ -1,0 +1,59 @@
+:root { --ink: #1c2430; --soft: #596475; --line: #d9dee5; --page: #f4f6f8; --card: #fff; --act: #1f5a93;
+  --critical: #a61b1b; --high: #a34a00; --medium: #6b5900; --low: #41505f; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; color: var(--ink); background: var(--page); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+h1 { font-size: 17px; margin: 0; }
+h2 { font-size: 20px; margin: 0 0 4px; overflow-wrap: anywhere; }
+h3 { font-size: 15px; margin: 24px 0 8px; }
+button, input, select, textarea { font: inherit; color: inherit; background: var(--card); border: 1px solid #9aa5b3; border-radius: 4px; padding: 7px 11px; }
+button { cursor: pointer; }
+button:hover:enabled { background: #e9eef4; }
+button:disabled { opacity: .5; cursor: default; }
+button.main { background: var(--act); border-color: var(--act); color: #fff; }
+button.main:hover:enabled { background: #17466f; }
+:focus-visible { outline: 3px solid #6ea8dc; outline-offset: 1px; }
+.error { color: var(--critical); margin: 8px 0; }
+.error:empty { display: none; }
+.soft { color: var(--soft); }
+.login { max-width: 340px; margin: 14vh auto; padding: 28px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; display: grid; gap: 16px; }
+.login label { display: grid; gap: 4px; }
+header { display: flex; align-items: center; gap: 24px; padding: 10px 20px; background: var(--card); border-bottom: 1px solid var(--line); }
+nav { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
+nav button { border-color: transparent; }
+nav button[aria-pressed=true] { background: #e1ebf5; border-color: var(--act); }
+main { display: grid; grid-template-columns: minmax(330px, 400px) 1fr; height: calc(100vh - 59px); }
+.list { border-right: 1px solid var(--line); background: var(--card); display: flex; flex-direction: column; min-height: 0; }
+#search { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 12px; border-bottom: 1px solid var(--line); }
+#search input { grid-column: 1 / -1; }
+#list-error { padding: 0 12px; }
+#alerts { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; }
+#alerts > li:not(:has(button)) { padding: 20px 12px; }
+#alerts button { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 10px 12px; }
+#alerts button[aria-current=true] { background: #e1ebf5; }
+#alerts .soft { text-align: right; }
+#alerts .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.money, td.number, th.number { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.level { font-weight: 600; }
+.CRITICAL { color: var(--critical); } .HIGH { color: var(--high); } .MEDIUM { color: var(--medium); } .LOW { color: var(--low); }
+.pages { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-top: 1px solid var(--line); }
+.detail { overflow: auto; padding: 24px 28px 48px; }
+.detail > * { max-width: 900px; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 20px; margin: 16px 0 0; }
+.facts dt { color: var(--soft); } .facts dd { margin: 0; overflow-wrap: anywhere; }
+.table { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; background: var(--card); }
+th, td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+th { font-weight: 600; color: var(--soft); }
+tr.this { background: #fff5dc; }
+.decide { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 16px; margin-top: 24px; }
+.decide label { display: grid; gap: 4px; }
+.decide textarea { min-height: 72px; resize: vertical; }
+.decide .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+ul.plain { margin: 0; padding-left: 20px; }
+@media (max-width: 800px) {
+  header { flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 10px 12px; }
+  nav { order: 1; flex-basis: 100%; } nav button { padding: 6px 7px; }
+  main { grid-template-columns: 1fr; height: auto; }
+  .list { border-right: 0; } #alerts { max-height: 45vh; } .detail { padding: 20px 14px; }
+}

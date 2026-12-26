@@ -95,10 +95,12 @@ def test_whole_pipeline(raw, tmp_path, monkeypatch, bundle):
     monkeypatch.setattr(config, "RAW_DIR", raw)
     monkeypatch.setattr(config, "OUTPUT_DIR", tmp_path / "output")
     monkeypatch.setattr(config, "HYPER_DIR", tmp_path / "hyper")
+    monkeypatch.setattr(config, "CASES_DB", tmp_path / "cases.db")
     monkeypatch.setattr(process_v4, "load_model", lambda: bundle)
     summary = process_v4.run()
+    assert summary["new_alerts"] == summary["model_flags"] and process_v4.run()["new_alerts"] == 0
     assert summary["rings"] > 0 and summary["model_flags"] > 0
-    assert json.loads((tmp_path / "output" / "summary.json").read_text()) == summary
+    assert json.loads((tmp_path / "output" / "summary.json").read_text()) == {**summary, "new_alerts": 0}
     from tableauhyperapi import Connection, HyperProcess, Telemetry
     with HyperProcess(Telemetry.DO_NOT_SEND_USAGE_DATA_TO_TABLEAU, parameters={"log_config": ""}) as hyper, \
             Connection(hyper.endpoint, str(tmp_path / "hyper" / "transactions.hyper")) as connection:

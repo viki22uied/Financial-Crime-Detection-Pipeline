@@ -11,6 +11,7 @@ DATA_DIR = Path(os.getenv("DATA_DIR", "data"))
 RAW_DIR = DATA_DIR / "raw"
 OUTPUT_DIR = DATA_DIR / "output"
 HYPER_DIR = DATA_DIR / "hyper_files"
+CASES_DB = DATA_DIR / "cases.db"
 MODEL_PATH = Path(os.getenv("MODEL_PATH", "models/fraud_model.joblib"))
 
 # A ring is money that comes back to the first account within this time,

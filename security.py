@@ -8,7 +8,7 @@ from getpass import getpass
 
 import bcrypt
 import jwt
-from flask import jsonify, request
+from flask import g, jsonify, request
 
 AUDIENCE = "crime-detection-api"
 
@@ -40,10 +40,11 @@ class Security:
             try:
                 if kind.lower() != "bearer":
                     raise jwt.InvalidTokenError
-                jwt.decode(token, self.secret, algorithms=["HS256"], audience=AUDIENCE,
-                           options={"require": ["exp", "sub"]})
+                claims = jwt.decode(token, self.secret, algorithms=["HS256"], audience=AUDIENCE,
+                                    options={"require": ["exp", "sub"]})
             except jwt.InvalidTokenError:
                 return jsonify({"error": "Please log in"}), 401
+            g.user = claims["sub"]
             return view(*args, **kwargs)
         return wrapped
 

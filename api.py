@@ -3,12 +3,13 @@
 import json
 
 import pandas as pd
-from flask import Flask, Response, jsonify, request
+from flask import Flask, Response, g, jsonify, request
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Counter, Histogram, generate_latest
 from werkzeug.exceptions import HTTPException
 
+import cases
 import config
 from fraud_detector import load_model, score
 from graph_engine import crime_rings
@@ -40,7 +41,7 @@ def read_payments():
 
 
 def create_app(security=None, bundle=None):
-    app = Flask(__name__)
+    app = Flask(__name__, static_url_path="")
     app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
     security = security or Security()
     bundle = bundle or load_model()
@@ -56,6 +57,17 @@ def create_app(security=None, bundle=None):
     @app.errorhandler(HTTPException)
     def http_error(error):
         return jsonify({"error": error.description}), error.code
+
+    @app.after_request
+    def protect(response):
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'")
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
+    @app.get("/")
+    def screen():
+        return app.send_static_file("index.html")
 
     @app.get("/api/v1/health")
     @limiter.exempt
@@ -96,6 +108,34 @@ def create_app(security=None, bundle=None):
         _, cycles = score(payments)
         found = crime_rings(payments, cycles)
         return jsonify({"ring_count": len(found), "rings": found})
+
+    @app.get("/api/v1/alerts")
+    @limiter.limit("300/minute")
+    @security.required
+    def alerts():
+        page = request.args.get("page", 1, type=int)
+        if not 1 <= page <= 1_000_000:
+            raise ValueError("The page must be 1 or more")
+        found = cases.find(request.args.get("status"), request.args.get("source"),
+                           request.args.get("q", "").strip(), page)
+        return jsonify({**found, "counts": cases.counts()})
+
+    @app.get("/api/v1/alerts/<alert_id>")
+    @limiter.limit("300/minute")
+    @security.required
+    def alert(alert_id):
+        found = cases.get(alert_id)
+        return jsonify(found) if found else (jsonify({"error": "There is no alert with this ID"}), 404)
+
+    @app.post("/api/v1/alerts/<alert_id>/decision")
+    @limiter.limit("300/minute")
+    @security.required
+    def decision(alert_id):
+        body = request.get_json(silent=True)
+        body = body if isinstance(body, dict) else {}
+        if not cases.decide(alert_id, g.user, body.get("status"), body.get("note")):
+            return jsonify({"error": "There is no alert with this ID"}), 404
+        return jsonify(cases.get(alert_id))
 
     @app.get("/api/v1/summary")
     @security.required

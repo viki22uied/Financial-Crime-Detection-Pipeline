@@ -30,7 +30,10 @@ def load_elliptic(folder):
     folder = Path(folder)
     names = pd.read_csv(folder / "txs_features.csv", nrows=0).columns
     X = pd.read_csv(folder / "txs_features.csv", dtype={name: "float32" for name in names[1:]}).set_index("txId")
-    classes = pd.read_csv(folder / "txs_classes.csv").set_index("txId")["class"].reindex(X.index)
+    if (folder / "txs_classes.csv").exists():
+        classes = pd.read_csv(folder / "txs_classes.csv").set_index("txId")["class"].reindex(X.index)
+    else:
+        classes = pd.Series(3, index=X.index)  # new data has no labels
     if classes.isna().any():
         raise ValueError(f"{classes.isna().sum()} transactions are not in txs_classes.csv")
     step = X.pop("Time step").to_numpy("int64")

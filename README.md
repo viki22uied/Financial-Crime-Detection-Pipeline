@@ -1,6 +1,6 @@
 # Financial Crime Detection Pipeline & Tableau Integration
 
-This pipeline finds possible money-laundering rings in payment data. It gives a score to each payment and saves the results for Tableau. It also has an API.
+This software finds suspicious payments and helps a person to examine them. It gives a score to each payment, makes alerts, and keeps a record of each decision. It also saves the results for Tableau.
 
 I made it for a Financial Crime Detection hackathon.
 
@@ -12,7 +12,9 @@ I made it for a Financial Crime Detection hackathon.
 - **IBM test**: trains and tests a second model on 5 million simulated bank payments. IBM made this data.
 - **Bitcoin test**: trains and tests a third model on real Bitcoin transactions (Elliptic++).
 - **Two file types**: reads online payments and mobile money.
-- **Tableau**: saves `.hyper` and `.csv` files.
+- **Work screen**: a web page that shows the alerts, the facts and the related payments. An analyst can start work, escalate or dismiss an alert.
+- **Record**: keeps the user, the time and the note for each decision. The software does not change or delete these lines.
+- **Tableau dashboard**: a workbook with one page for all readers and one search page for the analyst. The software also saves `.hyper` and `.csv` files.
 - **API**: has a token login, rate limits and Prometheus metrics.
 
 ## How It Works
@@ -26,7 +28,10 @@ graph TD
     D --> F[Fraud model]
     E --> G[CSV and Tableau files]
     F --> G
-    F --> H[API]
+    F --> H[Alerts]
+    I[IBM and Bitcoin models] --> H
+    H --> J[Work screen and API]
+    H --> G
 ```
 
 ## Results
@@ -122,7 +127,7 @@ The results are in `data/output` and `data/hyper_files`. The sample has approxim
 python ibm_train.py
 ```
 
-The run takes approximately 3 minutes on a laptop with 8 GB of memory. The script saves the model and all results in `models/`. This model is only a test of the method. The pipeline and the API use the model for the sample data.
+The run takes approximately 3 minutes on a laptop with 8 GB of memory. The script saves the model and all results in `models/`. The command `python scan.py ibm` uses this model.
 
 ### Bitcoin data
 
@@ -142,13 +147,56 @@ The run takes approximately 1 minute. Elliptic++ gives no licence. The initial E
 |---|---|
 | Online payments or mobile money | `step` (hours), `amount`, `nameOrig`, `nameDest`, and `isFraud` to train |
 
+## Work screen
+
+1. Make a file with the name `.env`. Copy the text of `.env.example` into it.
+2. Run `python security.py` and type a password. Put the two lines that it prints into `.env`, in place of the two empty lines.
+3. Make alerts. Use one or more of these commands:
+
+```bash
+python process_v4.py            # sample data
+python scan.py ibm              # IBM bank payments, approximately 2 minutes
+python scan.py bitcoin          # Bitcoin transactions, approximately 30 seconds
+```
+
+4. Run `python main.py`, then open http://localhost:5000. The username is `analyst`.
+
+To scan your own bank file, run `python scan.py ibm your_file.csv`. The file must have the same columns as the IBM file, but it does not need the label column. The model learned from simulated data, so do not use it for real decisions before you train and test it on your own data.
+
+A scan starts after the training part of the data. Use `--since` to select a different start. If you scan the same file again, the software updates the scores and keeps your decisions.
+
+The software does not send reports to an authority. It has only one user account. The facts on the screen help the analyst, but they do not show how the model made its score.
+
 ## Tableau
 
-1. Open Tableau Desktop.
-2. Select **Connect > To a File > More**.
-3. Open `data/hyper_files/transactions.hyper`.
+The software makes a Tableau workbook with two pages:
 
-Useful fields are `RiskScore`, `RiskLevel`, `in_crime_ring` and `ModelScore`. `accounts.hyper` has one row for each account.
+- **Overview** is for all readers. It shows how serious the alerts are, where they come from and when the payments were made. Select a risk bar or a source bar to open its alerts on the second page.
+- **Find alerts** is for the analyst. The search box finds a part of an account, transaction or alert number, a currency, or a word from the facts. Select a row to see the facts about the payment and the other alerts of the same accounts.
+
+### Publish the dashboard
+
+1. Make alerts, as shown in [Work screen](#work-screen).
+2. Run `python scan.py export`. This command makes the file `data/output/command_center.twbx`.
+3. In Tableau Cloud, select **New > Upload Workbook** and select the file.
+4. Select **Show sheets as tabs**, then select **Upload**.
+
+The workbook contains a copy of the alerts, so it does not update automatically. After new decisions, do steps 2 to 4 again and replace the workbook. The dashboard only shows the alerts. Use the work screen to escalate or dismiss an alert.
+
+I tested the workbook in Tableau Cloud on a computer screen. I did not test it in Tableau Desktop or on a phone.
+
+### Make your own sheets
+
+Open the files in `data/hyper_files` with Tableau Desktop (**Connect > To a File > More**).
+
+| File | Contents |
+|---|---|
+| `alerts.hyper` | One row for each alert, with its score, status and reasons |
+| `alert_history.hyper` | One row for each decision |
+| `transactions.hyper` | The sample payments with `RiskScore`, `RiskLevel`, `in_crime_ring` and `ModelScore` |
+| `accounts.hyper` | One row for each account in the sample |
+
+For the total of amounts in `alerts.hyper`, use `amount_usd`, because `amount` has many currencies. The Bitcoin alerts have no value in `amount_usd` and no date.
 
 ## API
 
@@ -163,6 +211,9 @@ python main.py                  # http://localhost:5000
 | `POST /api/v1/auth/login` | Get a token with `username` and `password` |
 | `POST /api/v1/fraud/detect-batch` | Score a list of payments |
 | `POST /api/v1/rings/detect` | Find rings in a list of payments |
+| `GET /api/v1/alerts` | Alert list. Filters: `status`, `source`, `q` and `page` |
+| `GET /api/v1/alerts/<id>` | One alert with its related payments and record |
+| `POST /api/v1/alerts/<id>/decision` | Change the status with `status` and `note` |
 | `GET /api/v1/summary` | Summary of the last pipeline run |
 | `GET /api/v1/health` | Is it running, and is the model loaded |
 | `GET /metrics` | Numbers for Prometheus |
@@ -208,5 +259,9 @@ pytest
 | `ibm_data.py`, `ibm_features.py`, `ibm_train.py` | Read the IBM payments, make features, train and test |
 | `elliptic_train.py` | Read the Bitcoin transactions, make graph features, train and test |
 | `hyper_export.py` | Tableau files |
+| `tableau_dashboard.py` | Tableau workbook |
+| `scan.py` | Scores a file with a trained model and makes alerts |
+| `cases.py` | Keeps the alerts and the record of decisions |
 | `api.py`, `main.py`, `security.py` | API |
+| `static/` | Work screen |
 | `archive/` | Old hackathon code. The pipeline does not use it |
