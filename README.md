@@ -10,6 +10,7 @@ I made it for a Financial Crime Detection hackathon.
 - **Fraud model**: uses gradient boosting (scikit-learn). The test uses later payments that the model did not see.
 - **Rule scores**: give a score from 0 to 100 and the reasons. You can compare this score with the model.
 - **IBM test**: trains and tests a second model on 5 million simulated bank payments. IBM made this data.
+- **Bitcoin test**: trains and tests a third model on real Bitcoin transactions (Elliptic++).
 - **Two file types**: reads online payments and mobile money.
 - **Tableau**: saves `.hyper` and `.csv` files.
 - **API**: has a token login, rate limits and Prometheus metrics.
@@ -32,7 +33,7 @@ graph TD
 
 ### IBM data
 
-This is the primary test, because I did not make the data. The model trains on the first 60% of the payments. To save memory, training uses all laundering payments but only 20% of the honest payments. The next 20% sets the cut-off. The test uses the last 20%. This part has 1,015,751 payments, and 1,143 of them are laundering.
+IBM made this simulated data. The model trains on the first 60% of the payments. To save memory, training uses all laundering payments but only 20% of the honest payments. The next 20% sets the cut-off. The test uses the last 20%. This part has 1,015,751 payments, and 1,143 of them are laundering.
 
 | Precision | Recall | F1 | Average precision |
 |---|---|---|---|
@@ -61,6 +62,25 @@ This table shows the effect of each feature group on the validation part:
 | Payment details | 0.160 | 0.073 |
 | + Account history | 0.543 | 0.525 |
 | + Laundering patterns | 0.587 | 0.572 |
+
+### Bitcoin data
+
+This test uses real Bitcoin transactions from [Elliptic++](https://github.com/git-disl/EllipticPlusPlus). The model trains on time steps 1 to 29. Time steps 30 to 34 select the model and the cut-off. The test uses time steps 35 to 49. This part has 16,670 transactions with a label, and 1,083 of them are illicit.
+
+| Precision | Recall | F1 | Average precision |
+|---|---|---|---|
+| 0.845 | 0.722 | 0.779 | 0.789 |
+
+- **Top alerts**: all of the top 100 alerts are illicit (100 of 100). In the top 1,000 alerts, 790 are illicit.
+- **Published result**: the best model in the [Elliptic++ paper](https://arxiv.org/abs/2306.06108) has an F1 of approximately 0.84. My result is lower. The paper trains on time steps 1 to 34, but I keep steps 30 to 34 for validation.
+- **Limit**: a dark market closed at time step 43. After this change, the model finds almost no illicit transactions. A model for real use must train again frequently on new labels.
+- **Graph features**: I added the links in, the links out and the group size. They did not improve the result on validation.
+- **Score time**: some features use other transactions in the same time step. Thus, this is not a real-time score.
+
+| Time steps | Illicit transactions | Found | Recall |
+|---|---|---|---|
+| 35 to 42 | 914 | 779 | 85% |
+| 43 to 49 | 169 | 3 | 2% |
 
 ### Sample data
 
@@ -103,6 +123,18 @@ python ibm_train.py
 ```
 
 The run takes approximately 3 minutes on a laptop with 8 GB of memory. The script saves the model and all results in `models/`. This model is only a test of the method. The pipeline and the API use the model for the sample data.
+
+### Bitcoin data
+
+1. Download `txs_features.csv`, `txs_classes.csv` and `txs_edgelist.csv` from the [Google Drive folder](https://drive.google.com/drive/folders/1MRPXz79Lu_JGLlJ21MDfML44dKN9R08l) of the Elliptic++ authors.
+2. Put the three files in `data/raw/elliptic`.
+3. Run this command:
+
+```bash
+python elliptic_train.py
+```
+
+The run takes approximately 1 minute. Elliptic++ gives no licence. The initial Elliptic data has the licence CC BY-NC-ND 4.0, so do not use the data for commercial work.
 
 ### Your own files
 
@@ -174,6 +206,7 @@ pytest
 | `features.py` | Features and rule scores |
 | `fraud_detector.py` | Trains, tests and uses the model |
 | `ibm_data.py`, `ibm_features.py`, `ibm_train.py` | Read the IBM payments, make features, train and test |
+| `elliptic_train.py` | Read the Bitcoin transactions, make graph features, train and test |
 | `hyper_export.py` | Tableau files |
 | `api.py`, `main.py`, `security.py` | API |
 | `archive/` | Old hackathon code. The pipeline does not use it |
