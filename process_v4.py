@@ -6,11 +6,13 @@ import logging
 
 import pandas as pd
 
+import cases
 import config
 from data_loader import load
 from fraud_detector import load_model, score
 from graph_engine import account_metrics, crime_rings
 from hyper_export import export
+from scan import sample_alerts
 
 log = logging.getLogger(__name__)
 
@@ -44,8 +46,11 @@ def run():
             hyper.append(name)
     (config.OUTPUT_DIR / "rings.json").write_text(json.dumps(rings, indent=2))
 
+    new_alerts = cases.save(sample_alerts(scored))
+    cases.export_tables()
+
     summary = {"payments": len(scored), "accounts": len(accounts),
-               "rings": len(rings), "hyper_files": hyper,
+               "rings": len(rings), "new_alerts": new_alerts, "hyper_files": hyper,
                "risk_levels": scored["RiskLevel"].value_counts().to_dict(),
                "model_flags": int(scored["ModelFlag"].sum()) if bundle else None}
     (config.OUTPUT_DIR / "summary.json").write_text(json.dumps(summary, indent=2))

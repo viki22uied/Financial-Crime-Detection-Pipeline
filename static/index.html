@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Financial crime alerts</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<form id="login" class="login" hidden>
+  <h1>Financial crime alerts</h1>
+  <label>Username <input name="username" autocomplete="username" required></label>
+  <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+  <button class="main">Log in</button>
+  <p class="error" role="alert"></p>
+</form>
+
+<div id="work" hidden>
+  <header>
+    <h1>Financial crime alerts</h1>
+    <nav id="tabs" aria-label="Status"></nav>
+    <button id="logout">Log out</button>
+  </header>
+  <main>
+    <section class="list" aria-label="Alerts">
+      <form id="search" role="search">
+        <input name="q" type="search" placeholder="Account or reference" aria-label="Account or reference">
+        <select name="source" aria-label="Data source"><option value="">All sources</option></select>
+        <button>Search</button>
+      </form>
+      <p class="error" id="list-error" role="alert"></p>
+      <ul id="alerts"></ul>
+      <div class="pages">
+        <button id="back">Previous</button><span id="page"></span><button id="next">Next</button>
+      </div>
+    </section>
+    <section id="detail" class="detail" aria-label="Alert details" aria-live="polite"></section>
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
