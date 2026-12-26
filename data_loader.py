@@ -1,4 +1,4 @@
-"""Load four kinds of CSV files and put them in one table."""
+"""Load payment CSV files and put them in one table."""
 
 import hashlib
 import logging
@@ -18,43 +18,20 @@ def identify(columns, filename):
     if {"step", "amount", "nameOrig", "nameDest"} <= columns:
         name = filename.lower()
         return "mobile_money" if "mobile" in name or "momo" in name else "online_payments"
-    if {"date", "amount", "entity"} <= columns:
-        return "fincen_mortgage"
-    if "LIMIT_BAL" in columns:
-        return "credit_card"
     return None
 
 
 def clean(df, source, filename):
     """Turn one file into the shared columns. Bad rows are dropped and counted."""
     out = pd.DataFrame(index=df.index)
-    if source in ("online_payments", "mobile_money"):
-        out["timestamp"] = START + pd.to_timedelta(pd.to_numeric(df["step"], errors="coerce"), unit="h")
-        for new, old in (("sourceAccount", "nameOrig"), ("targetAccount", "nameDest")):
-            out[new] = df[old].astype("string").str.strip().str.upper().replace("", pd.NA)
-        out["amount"] = pd.to_numeric(df["amount"], errors="coerce")
-        out["type"] = df["type"].astype("string").str.upper() if "type" in df else "TRANSFER"
-        out["isFraud"] = pd.to_numeric(df["isFraud"], errors="coerce") if "isFraud" in df else pd.NA
-        needed = ["timestamp", "sourceAccount", "targetAccount", "amount"]
-    elif source == "fincen_mortgage":
-        # Reports about one company. There is no second account and no label.
-        out["timestamp"] = pd.to_datetime(df["date"], errors="coerce")
-        out["sourceAccount"] = df["entity"].astype("string").str.strip().str.upper()
-        out["targetAccount"] = pd.NA
-        out["amount"] = pd.to_numeric(df["amount"], errors="coerce")
-        out["type"], out["isFraud"] = "MORTGAGE_REPORT", pd.NA
-        needed = ["timestamp", "sourceAccount", "amount"]
-    else:
-        # Credit limits. Not paying a card is not fraud, so there is no label.
-        ids = df["ID"] if "ID" in df else pd.Series(df.index, index=df.index)
-        out["timestamp"] = pd.NaT
-        out["sourceAccount"] = "CARD_" + ids.astype("string")
-        out["targetAccount"] = pd.NA
-        out["amount"] = pd.to_numeric(df["LIMIT_BAL"], errors="coerce")
-        out["type"], out["isFraud"] = "CREDIT_LIMIT", pd.NA
-        needed = ["sourceAccount", "amount"]
+    out["timestamp"] = START + pd.to_timedelta(pd.to_numeric(df["step"], errors="coerce"), unit="h")
+    for new, old in (("sourceAccount", "nameOrig"), ("targetAccount", "nameDest")):
+        out[new] = df[old].astype("string").str.strip().str.upper().replace("", pd.NA)
+    out["amount"] = pd.to_numeric(df["amount"], errors="coerce")
+    out["type"] = df["type"].astype("string").str.upper() if "type" in df else "TRANSFER"
+    out["isFraud"] = pd.to_numeric(df["isFraud"], errors="coerce") if "isFraud" in df else pd.NA
 
-    good = out[needed].notna().all(axis=1) & (out["amount"] > 0)
+    good = out[["timestamp", "sourceAccount", "targetAccount", "amount"]].notna().all(axis=1) & (out["amount"] > 0)
     if (~good).any():
         log.warning("%s: dropped %d bad rows", filename, (~good).sum())
     out = out[good].copy()
@@ -77,6 +54,4 @@ def load(raw_dir):
         log.info("%s: %d rows as %s", path.name, len(parts[-1]), source)
     if not parts:
         raise FileNotFoundError(f"No usable CSV files in {raw_dir}")
-    table = pd.concat(parts, ignore_index=True)
-    table["timestamp"] = pd.to_datetime(table["timestamp"])
-    return table
+    return pd.concat(parts, ignore_index=True)

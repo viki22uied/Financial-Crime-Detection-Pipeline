@@ -67,14 +67,13 @@ def test_loader_drops_bad_rows_and_knows_each_file(raw):
                        "nameDest": ["d", "e", "f"], "isFraud": [0, 1, 0]})
     good = clean(df, "online_payments", "f.csv")
     assert good["sourceAccount"].tolist() == ["A"]
-    assert identify(["LIMIT_BAL"], "x.csv") == "credit_card" and identify(["a"], "x.csv") is None
+    assert identify(df.columns, "momo.csv") == "mobile_money" and identify(["a"], "x.csv") is None
     table = load(raw)
-    assert table["datasetSource"].nunique() == 4 and table["messageId"].is_unique
-    assert table.loc[table["datasetSource"] == "credit_card", "isFraud"].isna().all()
+    assert table["datasetSource"].nunique() == 2 and table["messageId"].is_unique
 
 
 def test_time_split_does_not_overlap(raw):
-    table = load(raw).dropna(subset=["targetAccount"])
+    table = load(raw)
     a, b, c = split_by_time(table)
     assert a["timestamp"].max() < b["timestamp"].min() and b["timestamp"].max() < c["timestamp"].min()
     assert len(a) + len(b) + len(c) == len(table)

@@ -20,8 +20,7 @@ log = logging.getLogger(__name__)
 
 
 def labelled_payments(table):
-    good = table["targetAccount"].notna() & table["isFraud"].notna()
-    return table[good].sort_values("timestamp", kind="stable").reset_index(drop=True)
+    return table[table["isFraud"].notna()].sort_values("timestamp", kind="stable").reset_index(drop=True)
 
 
 def split_by_time(df):
