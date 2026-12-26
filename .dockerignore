@@ -2,7 +2,6 @@
 .env
 .venv
 venv
-archive
 data
 models
 tests

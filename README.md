@@ -264,4 +264,3 @@ pytest
 | `cases.py` | Keeps the alerts and the record of decisions |
 | `api.py`, `main.py`, `security.py` | API |
 | `static/` | Work screen |
-| `archive/` | Old hackathon code. The pipeline does not use it |
