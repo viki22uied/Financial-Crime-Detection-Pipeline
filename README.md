@@ -2,7 +2,7 @@
 
 This software finds suspicious payments and helps a person to examine them. It gives a score to each payment, makes alerts, and keeps a record of each decision. It also saves the results for Tableau.
 
-I made it for a Financial Crime Detection hackathon.
+I made it for a Tableau hackathon.
 
 ## Features
 
