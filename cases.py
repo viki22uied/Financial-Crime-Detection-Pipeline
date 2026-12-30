@@ -70,7 +70,7 @@ def save(alerts):
         return db.execute("SELECT COUNT(*) FROM alerts").fetchone()[0] - before
 
 
-def find(status=None, source=None, text=None, page=1):
+def find(status=None, source=None, text=None, page=1, risk=None):
     where, values = ["1 = 1"], []
     for column, value in (("status", status), ("source", source)):
         if value:
@@ -79,13 +79,20 @@ def find(status=None, source=None, text=None, page=1):
     if text:
         where.append("(instr(upper(sender), upper(?)) OR instr(upper(receiver), upper(?)) OR ref = ?)")
         values += [text] * 3
-    where = " AND ".join(where)
     with closing(connect()) as db:
+        # These numbers do not use the risk filter, so the user can see what the other levels contain.
+        levels = dict(db.execute(f"SELECT level, COUNT(*) FROM alerts WHERE {' AND '.join(where)} GROUP BY level",
+                                 values).fetchall())
+        if risk:
+            where.append("level = ?")
+            values.append(risk)
+        where = " AND ".join(where)
         total = db.execute(f"SELECT COUNT(*) FROM alerts WHERE {where}", values).fetchone()[0]
         rows = db.execute(f"""SELECT id, source, ref, happened_at, sender, receiver, amount, currency, score, level,
-                              status FROM alerts WHERE {where} ORDER BY score DESC, id LIMIT ? OFFSET ?""",
+                              reasons, status FROM alerts WHERE {where} ORDER BY source = 'bitcoin', score DESC, id LIMIT ? OFFSET ?""",
                           [*values, PAGE, (page - 1) * PAGE]).fetchall()
-    return {"total": total, "page": page, "pages": max(1, -(-total // PAGE)), "alerts": [dict(r) for r in rows]}
+    return {"total": total, "page": page, "pages": max(1, -(-total // PAGE)), "levels": levels,
+            "alerts": [{**dict(r), "reasons": json.loads(r["reasons"])} for r in rows]}
 
 
 def get(alert_id):

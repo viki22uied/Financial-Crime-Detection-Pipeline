@@ -117,7 +117,7 @@ def create_app(security=None, bundle=None):
         if not 1 <= page <= 1_000_000:
             raise ValueError("The page must be 1 or more")
         found = cases.find(request.args.get("status"), request.args.get("source"),
-                           request.args.get("q", "").strip(), page)
+                           request.args.get("q", "").strip(), page, request.args.get("risk"))
         return jsonify({**found, "counts": cases.counts()})
 
     @app.get("/api/v1/alerts/<alert_id>")

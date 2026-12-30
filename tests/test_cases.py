@@ -33,6 +33,9 @@ def test_alerts_keep_their_decisions_after_a_new_scan():
     first = cases.find(text="a")["alerts"][0]
     assert first["ref"] == "1" and first["level"] == "CRITICAL"
     assert [a["status"] for a in cases.get(first["id"])["same_accounts"]] == ["new"]
+    high = cases.find(risk="HIGH")
+    assert [a["ref"] for a in high["alerts"]] == ["2"] and high["total"] == 1
+    assert high["levels"] == {"CRITICAL": 2, "HIGH": 1}
     for status, note in (("closed", "x"), ("dismissed", "  "), ("escalated", None)):
         with pytest.raises(ValueError):
             cases.decide(first["id"], "ann", status, note)

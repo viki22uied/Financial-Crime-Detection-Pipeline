@@ -12,7 +12,7 @@ I made it for a Tableau hackathon.
 - **IBM test**: trains and tests a second model on 5 million simulated bank payments. IBM made this data.
 - **Bitcoin test**: trains and tests a third model on real Bitcoin transactions (Elliptic++).
 - **Two file types**: reads online payments and mobile money.
-- **Work screen**: a web page that shows the alerts, the facts and the related payments. An analyst can start work, escalate or dismiss an alert.
+- **Work screen**: a web page that shows the alerts, the facts and a map of who paid whom. An analyst can start work, escalate or dismiss an alert.
 - **Record**: keeps the user, the time and the note for each decision. The software does not change or delete these lines.
 - **Tableau dashboard**: a workbook with one page for all readers and one search page for the analyst. The software also saves `.hyper` and `.csv` files.
 - **API**: has a token login, rate limits and Prometheus metrics.
@@ -211,7 +211,7 @@ python main.py                  # http://localhost:5000
 | `POST /api/v1/auth/login` | Get a token with `username` and `password` |
 | `POST /api/v1/fraud/detect-batch` | Score a list of payments |
 | `POST /api/v1/rings/detect` | Find rings in a list of payments |
-| `GET /api/v1/alerts` | Alert list. Filters: `status`, `source`, `q` and `page` |
+| `GET /api/v1/alerts` | Alert list. Filters: `status`, `source`, `risk`, `q` and `page` |
 | `GET /api/v1/alerts/<id>` | One alert with its related payments and record |
 | `POST /api/v1/alerts/<id>/decision` | Change the status with `status` and `note` |
 | `GET /api/v1/summary` | Summary of the last pipeline run |
